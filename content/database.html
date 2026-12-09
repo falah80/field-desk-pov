@@ -1,0 +1,49 @@
+<p class="lede">The Java snapshot already shows a JDBC call. The Database Agent shows what MySQL was doing at the same time: which statement, how long it waited, and whether it is the report query you planted. Install the agent on the Field Desk VM, next to MySQL.</p>
+
+<h2>Install the Database Agent</h2>
+<p>Download the Database Agent from the Controller getting-started wizard. It is a standalone Java process. Java 17 on this VM is enough. One agent of this size monitors the single Field Desk schema without effort. The product’s own sizing, for reference, is about 25 databases on a 16 GB host.</p>
+<pre>sudo unzip -q dbagent-*.zip -d /opt/appdynamics/dbagent
+sudo chown -R "$USER":"$USER" /opt/appdynamics/dbagent</pre>
+<p>Copy the Controller host, port, TLS, account name, and access key into the agent’s controller configuration the same way you did for the Java Agent. Start it:</p>
+<pre>cd /opt/appdynamics/dbagent
+nohup ./start-dbagent &gt; /tmp/dbagent.out 2&gt;&amp;1 &amp;</pre>
+<p>The startup script name varies by package. If <code>start-dbagent</code> is absent, start <code>db-agent.jar</code> with the arguments in the README next to the jar. Confirm in the log that the agent registered.</p>
+
+<h2>Create the collector</h2>
+<p>A collector is one database instance. In the Controller, open Databases and add a collector.</p>
+<table>
+  <thead><tr><th>Field</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Type</td><td>MySQL</td></tr>
+    <tr><td>Name</td><td>Field Desk MySQL</td></tr>
+    <tr><td>Host</td><td>The Field Desk VM hostname or IP, as the Database Agent sees it. <code>127.0.0.1</code> works when the agent is on the same host.</td></tr>
+    <tr><td>Port</td><td>3306</td></tr>
+    <tr><td>Username</td><td>A MySQL user that can read performance schema and process list. The <code>fielddesk</code> user can be granted the extra rights, or you can create a <code>fielddesk_mon</code> user.</td></tr>
+  </tbody>
+</table>
+<pre>CREATE USER 'fielddesk_mon'@'localhost' IDENTIFIED BY '&lt;monitor-password&gt;';
+GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'fielddesk_mon'@'localhost';
+GRANT SELECT ON performance_schema.* TO 'fielddesk_mon'@'localhost';
+GRANT SELECT ON fielddesk.* TO 'fielddesk_mon'@'localhost';
+FLUSH PRIVILEGES;</pre>
+<p>Save the collector and wait until it reports that it is collecting. A red collector is almost always the JDBC URL, the password, or a missing grant. Read the Database Agent log before you recreate it.</p>
+
+<h2>Find the report query</h2>
+<ol class="steps">
+  <li>Open the database list. Field Desk MySQL should show activity while the load script runs.</li>
+  <li>Open the main dashboard. Note calls, time in database, and the server metrics beside them.</li>
+  <li>Open the query window or Top SQL. Sort by time. The statement that groups <code>products</code>, <code>order_items</code>, and <code>orders</code> and filters on <code>notes</code> is the Monday report. Open it.</li>
+  <li>Read the wait states for that statement. On a tiny lab database the wait may be small next to the two-second Java sleep. That is the finding. Say it plainly: most of the user-visible time is in the JVM method, and the query is real but cheap. If you later remove the sleep, this same screen is where a genuine SQL problem would show up.</li>
+  <li>From the Java snapshot of Monday wholesale report, show the JDBC exit, then show this query. Same request, two tools, one sentence.</li>
+</ol>
+
+<div class="callout ok">
+  <strong>What you say out loud.</strong>
+  “The report query runs, and we can see it. It is not the reason the buyer waits. The wait is in <code>waitForWarehouseSnapshot</code>. We would have spent the day in MySQL without the snapshot.”
+</div>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="db-collector"><label for="db-collector">The Field Desk MySQL collector is collecting.</label></li>
+  <li><input type="checkbox" id="db-query"><label for="db-query">You can open the report query and compare it with the Java snapshot.</label></li>
+</ul>

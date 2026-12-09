@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server visibility · Field Desk PoV Playbook</title>
+  <link rel="stylesheet" href="css/playbook.css">
+</head>
+<body>
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Chapters</button>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters">
+      <a class="brand" href="index.html">
+        <small>Splunk AppDynamics</small>
+        <strong>Field Desk PoV</strong>
+      </a>
+      <div class="nav-label">Playbook</div>
+      <a class="nav" href="index.html">Start</a>
+<a class="nav" href="license.html">License</a>
+<a class="nav" href="appliance.html">Virtual Appliance</a>
+<a class="nav" href="field-desk.html">Field Desk</a>
+<a class="nav" href="java.html">Java agent</a>
+<a class="nav" href="server.html" aria-current="page">Server visibility</a>
+<a class="nav" href="browser.html">Browser RUM</a>
+<a class="nav" href="database.html">Database</a>
+<a class="nav" href="business.html">Business impact</a>
+<a class="nav" href="playback.html">Playback</a>
+    </nav>
+    <main class="content" id="chapter">
+      <article>
+        <p class="kicker">Week 2</p>
+        <h1>Tie the order desk to the host it runs on</h1>
+        <p class="lede">The Java Agent sees the JVM. Server Visibility sees the host under it: CPU, memory, disks, and the Tomcat process. In the playback this answers the question operators always ask next: was the report slow because the machine was busy?</p>
+
+<h2>Install the Machine Agent with Server Visibility</h2>
+<p>Download the Machine Agent from the same Controller’s getting-started wizard. Choose the 64-bit Linux bundle. If the wizard has no Server tile, download the Machine Agent from the downloads portal for the same Controller version. Copy it to the Field Desk VM.</p>
+<pre>sudo unzip -q machineagent-*.zip -d /opt/appdynamics/machineagent
+sudo chown -R "$USER":"$USER" /opt/appdynamics/machineagent</pre>
+<p>Edit <code>/opt/appdynamics/machineagent/conf/controller-info.xml</code> with the same host, port, TLS flag, account name, and access key as the Java Agent. Then turn Server Visibility on:</p>
+<pre>&lt;sim-enabled&gt;true&lt;/sim-enabled&gt;
+&lt;application-name&gt;Field Desk&lt;/application-name&gt;
+&lt;tier-name&gt;Order Desk&lt;/tier-name&gt;
+&lt;node-name&gt;fielddesk-tomcat-1&lt;/node-name&gt;</pre>
+<p>Use the same tier and node names as the Java Agent when you want the host metrics to correlate with that node. Unique host identity comes from the machine the agent runs on.</p>
+<pre>cd /opt/appdynamics/machineagent
+nohup ./bin/machine-agent -d -p ./pidfile &gt; /tmp/machine-agent.out 2&gt;&amp;1 &amp;</pre>
+<p>For a lab that reboots, a systemd unit is worth writing. For this playbook, confirm the process stays up while you work. The log is under <code>logs/</code>.</p>
+
+<h2>Read the server in the Controller</h2>
+<ol class="steps">
+  <li>Open the Servers page. The Field Desk host should appear after a couple of minutes. If it does not, <code>sim-enabled</code> is still false or the agent cannot reach port 443.</li>
+  <li>Open the server dashboard. Note CPU, memory, and load while the load script runs. On a 2 vCPU lab VM the numbers move. They should not sit at saturation. If they do, the report’s slowness is partly the host, and you should say so.</li>
+  <li>Open Processes and find the Tomcat Java process. This is how you prove the agent is looking at the same process as the Java Agent.</li>
+  <li>Open Volumes. The MySQL data directory and the Tomcat disk should have free space. A full disk is a different incident. You want to be able to say you checked.</li>
+  <li>Open Network. Confirm the host is talking to the appliance address. A silent agent is often a firewall, and this view is where you look.</li>
+</ol>
+
+<h2>Cross the boundary</h2>
+<p>From the server dashboard, open the related application or node and land back on Field Desk. Then from the Order Desk node, open the server. Practice that click until it is boring. The playback moment is the click, not a second login to a different tool.</p>
+<div class="callout ok">
+  <strong>What you say out loud.</strong>
+  “The Monday report is slow in the JVM, and the host is not out of CPU or disk. We can stop guessing about the machine.”
+</div>
+<p>If the host is actually saturated, change the sentence. The value is the correlation, not a scripted claim that the host is fine.</p>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="srv-up"><label for="srv-up">The Field Desk host is listed under Servers and shows CPU, memory, and disk.</label></li>
+  <li><input type="checkbox" id="srv-proc"><label for="srv-proc">The Tomcat process is visible, and you can move from the server to the Field Desk node and back.</label></li>
+</ul>
+
+        <div class="pager">
+          <a href="java.html"><small>Previous</small>Java agent</a>
+<a href="browser.html"><small>Next</small>Browser RUM</a>
+        </div>
+      </article>
+      <footer class="page">
+        Field Desk is an independent lab application for this playbook. Product behavior follows the Splunk AppDynamics On-Premises Virtual Appliance 26.7 Standard deployment. Confirm commands against the guide for the image you downloaded. Splunk and AppDynamics are product names of their owners.
+      </footer>
+    </main>
+  </div>
+  <script src="js/playbook.js"></script>
+</body>
+</html>

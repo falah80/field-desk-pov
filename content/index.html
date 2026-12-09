@@ -1,0 +1,100 @@
+<p class="lede">This playbook takes you from an empty hypervisor to a monitored order-desk application, then to a 45-minute proof of value. The platform is the Splunk AppDynamics On-Premises Virtual Appliance, Standard deployment, Demo profile. The application is Field Desk, a small Java and MySQL wholesale desk written for this lab.</p>
+
+<p>Work through the chapters in order. Each one ends with a checklist. Checked items stay on this browser. Plan on four weeks if you are learning beside other work. A team that already runs virtual machines can finish the install and the first agent in a few days, then spend the remaining time on the story you will tell.</p>
+
+<div class="week" aria-label="Four week plan">
+  <section>
+    <h3>Week 1</h3>
+    <ul>
+      <li>License and host plan</li>
+      <li>Virtual Appliance Demo</li>
+      <li>Field Desk on its own VM</li>
+    </ul>
+  </section>
+  <section>
+    <h3>Week 2</h3>
+    <ul>
+      <li>Java Agent</li>
+      <li>Slow report and failed checkout</li>
+      <li>Server Visibility</li>
+    </ul>
+  </section>
+  <section>
+    <h3>Week 3</h3>
+    <ul>
+      <li>Browser real-user monitoring</li>
+      <li>Database agent and collector</li>
+      <li>One expensive query</li>
+    </ul>
+  </section>
+  <section>
+    <h3>Week 4</h3>
+    <ul>
+      <li>Analytics and data collectors</li>
+      <li>Executive dashboard</li>
+      <li>Playback and evidence pack</li>
+    </ul>
+  </section>
+</div>
+
+<h2>Who this is for</h2>
+<p>Partner engineers and operators who need to run a customer proof of value on infrastructure they control. You should be comfortable with a Linux shell, a hypervisor or cloud account, and a browser. You do not need a previous AppDynamics install. If you already have a licensed Virtual Appliance Controller, skip the install chapter and start at Field Desk. Point every agent at that Controller.</p>
+
+<h2>The customer</h2>
+<p>Marlowe Field Goods sells wholesale outdoor kit to independent shops. Phone and email used to take the orders. The company moved that work onto Field Desk, a home-grown site: buyers search the catalog, request a trade price, and place a purchase order. Tomcat serves the site. MySQL holds products, buyers, and orders. There is one application, one database, and one channel that matters.</p>
+
+<h2>The pain</h2>
+<p>The Monday wholesale report is slow, and checkout sometimes fails for a sku the warehouse still lists on paper. The operations lead can see that the site feels bad. They cannot see whether the time is in the Java code, the host, or MySQL, and they cannot say which buyers are affected. Mean time to find a cause is measured in days. Lost purchase orders show up later as a revenue argument, not as a transaction.</p>
+
+<h2>The outcome you will demonstrate</h2>
+<p>By the playback you can show one flow from the buyer’s browser through the Java tier to MySQL, name the slow method and the query under it, show the exception on the unknown sku, and put buyer tier and order value on a dashboard the head of IT can leave on a screen. The Virtual Appliance already includes the Controller, Events Service, and End User Monitoring server, so you will not install those as separate packages.</p>
+
+<div class="two">
+  <section>
+    <h3>What you install</h3>
+    <ul>
+      <li>One Virtual Appliance node, Demo, Tier-1</li>
+      <li>One application VM for Tomcat and MySQL</li>
+      <li>Java Agent, Server Visibility, Database Agent, browser injection</li>
+    </ul>
+  </section>
+  <section>
+    <h3>What you leave for a later design</h3>
+    <ul>
+      <li>Three-node Small, Medium, or Large profiles</li>
+      <li>Hybrid mode on top of a classic Controller</li>
+      <li>High availability and disaster recovery</li>
+    </ul>
+  </section>
+</div>
+
+<div class="callout warn">
+  <strong>Demo stays Demo.</strong>
+  A Demo profile is a single node for learning and a proof of value. It does not grow into a three-node cluster. If the customer engagement needs high availability, deploy the Small profile on three nodes before you install agents. This playbook uses Demo so one person can finish it.
+</div>
+
+<h2>Two machines</h2>
+<table>
+  <thead>
+    <tr><th>Machine</th><th>Role</th><th>Starting size for this lab</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Appliance node</td><td>Controller, Events Service, EUM, Synthetic, MySQL for the Controller</td><td>Demo Tier-1: 16 vCPU, 64 GB RAM, 200 GB OS disk, 300 GB data disk</td></tr>
+    <tr><td>Field Desk VM</td><td>Tomcat 9, MySQL 8, agents, load script</td><td>2 vCPU, 4 GB RAM, 40 GB disk</td></tr>
+  </tbody>
+</table>
+<p>Keep Field Desk off the appliance node. The appliance is a Kubernetes host. Adding a second MySQL and a Tomcat there makes both harder to reason about when something is slow.</p>
+
+<h2>Planted findings</h2>
+<p>Field Desk includes two issues on purpose, so the proof of value has something to find:</p>
+<ul>
+  <li>The wholesale report calls <code>ReportBuilder.waitForWarehouseSnapshot()</code>, which sleeps, and then runs a report query. The Java snapshot and the database query window should meet on this request.</li>
+  <li>Checkout of sku <code>MISSING-SKU</code> throws <code>UnknownSkuException</code>. The error dashboard should show it.</li>
+</ul>
+<p>Say that in the playback. A proof of value that depends on a surprise production incident is a weak proof of value. You are showing the path you will use when a real incident arrives.</p>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="start-scope"><label for="start-scope">You know this lab is Standard deployment, Demo profile, two machines.</label></li>
+  <li><input type="checkbox" id="start-story"><label for="start-story">You can describe Marlowe Field Goods, Field Desk, and the two planted findings.</label></li>
+</ul>

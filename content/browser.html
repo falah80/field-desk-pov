@@ -1,0 +1,34 @@
+<p class="lede">End User Monitoring is already running inside the Virtual Appliance. This chapter turns on the browser agent for Field Desk and shows a buyer session next to the Java transaction you already have. You do not install a separate EUM Server.</p>
+
+<h2>Create the browser application</h2>
+<ol class="steps">
+  <li>In the Controller, open User Experience and create a browser application. Name it <code>Field Desk Web</code>.</li>
+  <li>Connect it to the existing Java application Field Desk. The product asks which application the pages belong to. Pick Field Desk so a browser snapshot can be opened beside the business transaction.</li>
+  <li>Choose automatic injection. Field Desk is a Java application the agent already instruments, which is the condition auto-injection needs. You will not paste a JavaScript snippet into the servlets.</li>
+  <li>Enable injection for View catalog, Price a product, Place purchase order, and Monday wholesale report.</li>
+</ol>
+<p>Restart is not required for injection rules, but the next response after the rule is saved is the one that carries the JavaScript agent. Hit the catalog from a browser, not only from the load script. The load script is curl. It does not execute JavaScript, so it will not create browser sessions.</p>
+
+<h2>Produce one real session</h2>
+<p>From your workstation, open the catalog, open the two-person tent as buyer <code>north-trade</code>, place an order for quantity 2, and open the wholesale report. Use the host name your browser can resolve. Wait two or three minutes. Browser beacons batch before they appear.</p>
+<p>If nothing arrives, check three things in order. The License page must show browser units. <code>appdcli ping</code> must still show EUM Collector Success. View source on the catalog page and confirm the AppDynamics JavaScript agent was injected. A missing script means injection is off, or the response was cached, or the Java Agent is not in the request path.</p>
+
+<h2>Read the buyer side</h2>
+<ol class="steps">
+  <li>Open the browser application overview. You want page requests, a response time, and JavaScript errors if any. Field Desk pages are plain HTML, so JavaScript errors should be quiet.</li>
+  <li>Open Geo and Usage only long enough to see that location and browser data arrived. A lab of one user will not look like a country map. Do not apologize for that. Say it is a single buyer session, which is what a proof of value starts with.</li>
+  <li>Open Sessions and find the session you just created. Walk the pages in order: catalog, product, checkout, report. This is the user journey you will redraw on the dashboard.</li>
+  <li>Open Pages and the base page for the wholesale report. Compare its end-user time with the Java snapshot time for Monday wholesale report. The browser time includes the network. The Java time does not. The gap between them is part of the story when it is large, and a reason to move on when it is small.</li>
+  <li>Open a browser snapshot for the report page and follow the link into the related business transaction. You should land on the same slow snapshot, or one like it.</li>
+</ol>
+
+<div class="callout ok">
+  <strong>What you say out loud.</strong>
+  “The buyer waited on the Monday report. That wait is the same transaction we opened in the JVM. The catalog pages beside it are fine, so this is not a site-wide outage.”
+</div>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="brum-app"><label for="brum-app">Field Desk Web shows requests after a browser walkthrough.</label></li>
+  <li><input type="checkbox" id="brum-link"><label for="brum-link">A browser snapshot opens the related Java business transaction.</label></li>
+</ul>

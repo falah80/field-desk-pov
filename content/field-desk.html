@@ -1,0 +1,78 @@
+<p class="lede">Field Desk runs on a second Linux virtual machine. You will install Java 17, MySQL 8, and Tomcat 9, load the schema, build the WAR from this repository, and generate the traffic the later labs depend on.</p>
+
+<p>The source lives in <a href="sample-app/README.md"><code>sample-app/</code></a> next to this playbook. It is a small servlet application: a catalog, a priced product page, checkout, and a wholesale report. No application server framework, so the agent call graph stays readable.</p>
+
+<h2>Prepare the application VM</h2>
+<ol class="steps">
+  <li>Create a Linux VM with 2 vCPU, 4 GB RAM, and 40 GB disk. Give it a DNS name such as <code>fielddesk.lab.example.com</code>. It must reach the appliance on port 443, and your browser must reach it on port 8080.</li>
+  <li>Install the packages. Names vary by distribution. On a RHEL-family host:</li>
+</ol>
+<pre>sudo dnf install -y java-17-openjdk-devel mysql-server wget tar unzip
+java -version
+sudo systemctl enable --now mysqld</pre>
+<p>On Debian or Ubuntu, install <code>openjdk-17-jdk</code> and <code>mysql-server</code>, and start MySQL with <code>systemctl</code>. Confirm the runtime is 17.</p>
+<ol class="steps">
+  <li>Secure MySQL and create the application user. Choose a lab-only password and keep it in your password manager. The sample files do not contain one.</li>
+</ol>
+<pre>sudo mysql_secure_installation
+sudo mysql</pre>
+<pre>CREATE DATABASE fielddesk CHARACTER SET utf8mb4;
+CREATE USER 'fielddesk'@'localhost' IDENTIFIED BY '&lt;lab-password&gt;';
+GRANT ALL PRIVILEGES ON fielddesk.* TO 'fielddesk'@'localhost';
+FLUSH PRIVILEGES;</pre>
+<ol class="steps">
+  <li>Copy this repository onto the VM and load the schema and seed data.</li>
+</ol>
+<pre>mysql -u fielddesk -p fielddesk &lt; sample-app/sql/01_schema.sql
+mysql -u fielddesk -p fielddesk &lt; sample-app/sql/02_seed.sql</pre>
+
+<h2>Install Tomcat 9</h2>
+<p>Use a current Tomcat 9.0 release from Apache. The layout below matches the rest of the playbook. Replace the version token with the file you downloaded.</p>
+<pre>sudo mkdir -p /usr/local/apache
+cd /tmp
+sudo tar -xzf apache-tomcat-9.0.*.tar.gz -C /usr/local/apache
+sudo mv /usr/local/apache/apache-tomcat-9.0.* /usr/local/apache/apache-tomcat-9
+sudo chown -R "$USER":"$USER" /usr/local/apache/apache-tomcat-9
+echo "export CATALINA_HOME=/usr/local/apache/apache-tomcat-9" &gt;&gt; ~/.bashrc
+source ~/.bashrc</pre>
+<p>Download MySQL Connector/J and place the jar in <code>$CATALINA_HOME/lib</code>. The application uses <code>java.sql</code> only. Tomcat needs the driver at runtime.</p>
+
+<h2>Build and deploy</h2>
+<pre>cd sample-app
+cp web/WEB-INF/db.properties.example web/WEB-INF/db.properties</pre>
+<p>Edit <code>db.properties</code> and set <code>jdbc.password</code> to the lab password. That file is gitignored. Then:</p>
+<pre>export TOMCAT_HOME=/usr/local/apache/apache-tomcat-9
+./build.sh
+cp build/fielddesk.war "$CATALINA_HOME/webapps/"
+"$CATALINA_HOME/bin/startup.sh"</pre>
+<p>Open <code>http://&lt;field-desk-host&gt;:8080/fielddesk/catalog</code>. You should see tents, stoves, and packs. Open a product, place an order with quantity 2, and open the wholesale report once. Then stop Tomcat. The next chapter adds the Java Agent before you leave it running.</p>
+<pre>"$CATALINA_HOME/bin/shutdown.sh"</pre>
+
+<h2>What each URL is for</h2>
+<table>
+  <thead><tr><th>Path</th><th>What the later labs use it for</th></tr></thead>
+  <tbody>
+    <tr><td><code>/fielddesk/catalog</code></td><td>A healthy page and a browser base page.</td></tr>
+    <tr><td><code>/fielddesk/product?sku=TENT-2P&amp;buyer=north-trade</code></td><td>Calls <code>PricingEngine.quote</code>. This is the method data collector.</td></tr>
+    <tr><td><code>/fielddesk/checkout</code></td><td>Writes an order. <code>buyer</code> and <code>sku</code> are the HTTP data collectors.</td></tr>
+    <tr><td><code>/fielddesk/checkout?sku=MISSING-SKU&amp;buyer=north-trade&amp;qty=1</code></td><td>Throws <code>UnknownSkuException</code>.</td></tr>
+    <tr><td><code>/fielddesk/report?buyer=north-trade</code></td><td>Sleeps in <code>ReportBuilder.waitForWarehouseSnapshot</code>, then runs the report query.</td></tr>
+  </tbody>
+</table>
+
+<h2>Load</h2>
+<p>After the agent is installed and Tomcat is back up, start the lab traffic from the application VM:</p>
+<pre>export FIELDDESK_BASE=http://127.0.0.1:8080
+./sample-app/scripts/generate-load.sh</pre>
+<p>The script loops those URLs about once a second. Leave it running in a terminal for the rest of the playbook. Stop it with Ctrl-C when you are done for the day.</p>
+
+<div class="callout warn">
+  <strong>Tomcat is still private.</strong>
+  Do not enable the Tomcat Manager application, and do not open port 8080 to the internet. Your workstation and the load script are the only clients this lab needs.
+</div>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="fd-db"><label for="fd-db">MySQL has the <code>fielddesk</code> database and the seed products.</label></li>
+  <li><input type="checkbox" id="fd-war"><label for="fd-war">The catalog page renders from the WAR, and Tomcat is stopped, ready for the agent.</label></li>
+</ul>

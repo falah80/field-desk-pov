@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Java agent · Field Desk PoV Playbook</title>
+  <link rel="stylesheet" href="css/playbook.css">
+</head>
+<body>
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Chapters</button>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters">
+      <a class="brand" href="index.html">
+        <small>Splunk AppDynamics</small>
+        <strong>Field Desk PoV</strong>
+      </a>
+      <div class="nav-label">Playbook</div>
+      <a class="nav" href="index.html">Start</a>
+<a class="nav" href="license.html">License</a>
+<a class="nav" href="appliance.html">Virtual Appliance</a>
+<a class="nav" href="field-desk.html">Field Desk</a>
+<a class="nav" href="java.html" aria-current="page">Java agent</a>
+<a class="nav" href="server.html">Server visibility</a>
+<a class="nav" href="browser.html">Browser RUM</a>
+<a class="nav" href="database.html">Database</a>
+<a class="nav" href="business.html">Business impact</a>
+<a class="nav" href="playback.html">Playback</a>
+    </nav>
+    <main class="content" id="chapter">
+      <article>
+        <p class="kicker">Week 2</p>
+        <h1>Show application flow, a slow transaction, and a real exception</h1>
+        <p class="lede">Install the Java Agent into Tomcat, send the planted traffic, and leave with three pictures: a flow map, a slow snapshot of the wholesale report, and an exception on the unknown sku. That is the application half of the playback.</p>
+
+<h2>Download the agent from this Controller</h2>
+<p>Use the agent bundled for the Controller you just installed. A jar from an old laptop often speaks a protocol the new Controller rejects.</p>
+<ol class="steps">
+  <li>Sign in to the Controller at <code>https://&lt;dnsDomain&gt;/</code>.</li>
+  <li>Open the getting-started wizard and choose a Java application.</li>
+  <li>Download the Java Agent zip to your workstation, then copy it to the Field Desk VM.</li>
+</ol>
+<pre>sudo mkdir -p /opt/appdynamics
+sudo unzip -q AppServerAgent-*.zip -d /opt/appdynamics/javaagent
+sudo chown -R "$USER":"$USER" /opt/appdynamics</pre>
+
+<h2>Point it at the appliance</h2>
+<p>Edit <code>/opt/appdynamics/javaagent/conf/controller-info.xml</code>. Set the host to the appliance DNS name, not the pod IP. Pod IPs change. The ingress name does not.</p>
+<pre>&lt;controller-host&gt;va.lab.example.com&lt;/controller-host&gt;
+&lt;controller-port&gt;443&lt;/controller-port&gt;
+&lt;controller-ssl-enabled&gt;true&lt;/controller-ssl-enabled&gt;
+&lt;account-name&gt;customer1&lt;/account-name&gt;
+&lt;account-access-key&gt;PASTE-THE-ACCESS-KEY&lt;/account-access-key&gt;
+&lt;application-name&gt;Field Desk&lt;/application-name&gt;
+&lt;tier-name&gt;Order Desk&lt;/tier-name&gt;
+&lt;node-name&gt;fielddesk-tomcat-1&lt;/node-name&gt;</pre>
+<p>If the Controller presents a certificate your JVM does not trust, follow the Java Agent SSL guide for your version and import the ingress certificate into the agent truststore. A lab that used <code>nip.io</code> and a private certificate usually needs this step. The agent log at <code>logs/agent.&lt;node&gt;.log</code> says so when the handshake fails.</p>
+
+<h2>Attach it to Tomcat</h2>
+<p>Create <code>$CATALINA_HOME/bin/setenv.sh</code>:</p>
+<pre>#!/bin/sh
+CATALINA_OPTS="$CATALINA_OPTS -javaagent:/opt/appdynamics/javaagent/javaagent.jar"
+export CATALINA_OPTS</pre>
+<pre>chmod 755 "$CATALINA_HOME/bin/setenv.sh"
+"$CATALINA_HOME/bin/startup.sh"</pre>
+<p>Start the load script from the Field Desk chapter. Within a few minutes the Controller shows an application named Field Desk, a tier named Order Desk, and a node. Open the flow map. You want to see the Order Desk tier and a database exit to MySQL. If the node stays disconnected, read the agent log before you change anything else. Host, port, account, and access key cause almost every first failure.</p>
+
+<h2>Name the business transactions</h2>
+<p>Automatic detection will split catalog, product, checkout, and report. Open Configuration, then Instrumentation, then Business Transactions. Rename anything cryptic so the playback matches the story:</p>
+<table>
+  <thead><tr><th>Request</th><th>Call it</th></tr></thead>
+  <tbody>
+    <tr><td><code>/fielddesk/catalog</code></td><td>View catalog</td></tr>
+    <tr><td><code>/fielddesk/product</code></td><td>Price a product</td></tr>
+    <tr><td><code>/fielddesk/checkout</code></td><td>Place purchase order</td></tr>
+    <tr><td><code>/fielddesk/report</code></td><td>Monday wholesale report</td></tr>
+  </tbody>
+</table>
+<p>Open the call-graph settings for the tier and confirm the agent is capturing the application packages. <code>com.marlowe.fielddesk</code> must not be excluded. Take one snapshot of Price a product and find <code>PricingEngine.quote</code> in the call graph. That method is the one you will instrument for business data later.</p>
+
+<h2>The slow report</h2>
+<p>Open Business Transactions, then Monday wholesale report. Sort snapshots by time. Open the slowest one and read the call graph from the servlet into <code>ReportBuilder.waitForWarehouseSnapshot</code>. The snapshot should also show a JDBC call for the report query. Write down the user experience time and the method that holds it. Those two numbers go on the playback slide.</p>
+<p>If every snapshot is fast, the load script is not hitting <code>/fielddesk/report</code>, or snapshots are sampled off. Send ten report requests by hand and lower the snapshot threshold for this transaction only, long enough to capture one.</p>
+
+<h2>The failed checkout</h2>
+<p>Open the Errors page for Field Desk. Filter to Place purchase order. You should see <code>com.marlowe.fielddesk.UnknownSkuException</code> for sku <code>MISSING-SKU</code>. Open a snapshot and show the exception message and the HTTP parameter. This is the second finding: the site fails a specific order, and you can name the sku without reading a log file on the host.</p>
+
+<div class="callout ok">
+  <strong>What you say out loud.</strong>
+  “The Monday report is slow inside <code>waitForWarehouseSnapshot</code> before it even waits on MySQL. Checkout fails only when the sku is <code>MISSING-SKU</code>. Everything else on the catalog is healthy.”
+</div>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="java-node"><label for="java-node">The Field Desk node is green and the flow map shows MySQL.</label></li>
+  <li><input type="checkbox" id="java-slow"><label for="java-slow">You have a snapshot of Monday wholesale report that includes <code>waitForWarehouseSnapshot</code>.</label></li>
+  <li><input type="checkbox" id="java-error"><label for="java-error">You have an error snapshot for <code>UnknownSkuException</code>.</label></li>
+</ul>
+
+        <div class="pager">
+          <a href="field-desk.html"><small>Previous</small>Field Desk</a>
+<a href="server.html"><small>Next</small>Server visibility</a>
+        </div>
+      </article>
+      <footer class="page">
+        Field Desk is an independent lab application for this playbook. Product behavior follows the Splunk AppDynamics On-Premises Virtual Appliance 26.7 Standard deployment. Confirm commands against the guide for the image you downloaded. Splunk and AppDynamics are product names of their owners.
+      </footer>
+    </main>
+  </div>
+  <script src="js/playbook.js"></script>
+</body>
+</html>

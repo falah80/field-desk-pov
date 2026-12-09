@@ -1,0 +1,51 @@
+<p class="lede">The Virtual Appliance will not finish provisioning until it can read a Controller license. Get the file before you deploy the virtual machine, and keep the access key for the agents you install later.</p>
+
+<h2>What to ask for</h2>
+<p>Ask your AppDynamics or Splunk contact for an on-premises Controller license file, usually named <code>license.lic</code>. A partner Not-for-Resale license is the normal choice for a lab. In the request, include:</p>
+<ul>
+  <li>Organization name</li>
+  <li>License type: on-premises Virtual Appliance, Standard deployment</li>
+  <li>Primary contact email</li>
+  <li>Whether this is a new lab Controller or an existing one</li>
+  <li>The profile you will run: Demo Tier-1 for this playbook</li>
+</ul>
+<p>A SaaS-only entitlement does not start the Controller inside the appliance. If you already have a <code>license.lic</code> that works on a classic on-premises Controller, that same file is what the appliance reads from <code>/var/appd/config/license.lic</code>.</p>
+
+<h2>Where the file goes</h2>
+<p>Copy it to the appliance node before <code>appdcli start appd demo</code>:</p>
+<pre>scp license.lic appduser@&lt;appliance-ip&gt;:/var/appd/config/license.lic</pre>
+<p>The install reads that path and provisions the services. If the file is not there yet, start the services anyway and apply it afterwards:</p>
+<pre>appdcli license controller /var/appd/config/license.lic
+appdcli license eum /var/appd/config/license.lic</pre>
+<p>Use the EUM command when the license file also carries browser and mobile units. Confirm both on the Controller License page after you can log in. User Experience should show an account name and a license key, not an empty trial with no units.</p>
+
+<h2>Node-locked licenses</h2>
+<p>Some on-premises files are bound to a host. On a Standard deployment you set that in <code>/var/appd/config/globals.yaml.gotmpl</code> before the first start:</p>
+<pre>appdController:
+  nodeLocked: true
+  nodeName: &lt;node name shown on the appliance&gt;</pre>
+<p>Leave <code>nodeLocked</code> false when the license is not bound to a MAC or node. Binding it to the wrong node makes the Controller look unlicensed after a clean install.</p>
+
+<h2>The access key the agents use</h2>
+<p>After the Controller UI is up, open <strong>Licenses</strong>, then the account, then show the access key. Every agent in this playbook uses the same four facts:</p>
+<table>
+  <thead><tr><th>Setting</th><th>Lab value</th></tr></thead>
+  <tbody>
+    <tr><td>Controller host</td><td>The appliance DNS name you set as <code>dnsDomain</code></td></tr>
+    <tr><td>Port and TLS</td><td>443 and TLS on, unless you deliberately turned HTTP on</td></tr>
+    <tr><td>Account name</td><td><code>customer1</code>, unless you changed <code>tenantAccountName</code></td></tr>
+    <tr><td>Access key</td><td>The key on the License page</td></tr>
+  </tbody>
+</table>
+<p>Store the key in a password manager. Do not paste it into tickets, screenshots, or the playback deck.</p>
+
+<div class="callout">
+  <strong>Existing Controller.</strong>
+  If a licensed Virtual Appliance is already running, do not deploy a second one for practice unless you mean to. Note its DNS name, account name, and access key, then continue at Field Desk.
+</div>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="lic-file"><label for="lic-file"><code>license.lic</code> is on your workstation, ready to copy to the appliance.</label></li>
+  <li><input type="checkbox" id="lic-type"><label for="lic-type">You have confirmed the file is an on-premises Controller license, not a SaaS-only entitlement.</label></li>
+</ul>

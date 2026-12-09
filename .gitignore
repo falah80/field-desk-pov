@@ -1,0 +1,4 @@
+sample-app/build/
+sample-app/web/WEB-INF/db.properties
+*.war
+.DS_Store

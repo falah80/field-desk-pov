@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Business impact · Field Desk PoV Playbook</title>
+  <link rel="stylesheet" href="css/playbook.css">
+</head>
+<body>
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Chapters</button>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters">
+      <a class="brand" href="index.html">
+        <small>Splunk AppDynamics</small>
+        <strong>Field Desk PoV</strong>
+      </a>
+      <div class="nav-label">Playbook</div>
+      <a class="nav" href="index.html">Start</a>
+<a class="nav" href="license.html">License</a>
+<a class="nav" href="appliance.html">Virtual Appliance</a>
+<a class="nav" href="field-desk.html">Field Desk</a>
+<a class="nav" href="java.html">Java agent</a>
+<a class="nav" href="server.html">Server visibility</a>
+<a class="nav" href="browser.html">Browser RUM</a>
+<a class="nav" href="database.html">Database</a>
+<a class="nav" href="business.html" aria-current="page">Business impact</a>
+<a class="nav" href="playback.html">Playback</a>
+    </nav>
+    <main class="content" id="chapter">
+      <article>
+        <p class="kicker">Week 4</p>
+        <h1>Capture buyer and price data, then build the executive view</h1>
+        <p class="lede">The technical findings are enough for an operations review. The playback also needs a business sentence: which buyer tier hit the slow report, and what a failed checkout was worth. Analytics and two data collectors produce that sentence. You then put it on one dashboard.</p>
+
+<h2>Turn on Analytics</h2>
+<p>On a current Java Agent the analytics reporter is inside the agent. You do not install the old separate analytics agent. In the Controller, open Analytics configuration for Field Desk and enable it for the Order Desk tier. Confirm the Events Service URL points at the Events Service inside the appliance. <code>appdcli ping</code> already told you that service is up.</p>
+<p>Generate a few more catalog and checkout requests. In Analytics, search transaction events for application Field Desk. You should see the business transaction name, duration, and errors. If the search is empty, the tier is not enabled or the Events Service key inside the Controller does not match the running service. Fix that before you build collectors. Collectors with nowhere to land look like a product failure and are usually a switch left off.</p>
+
+<h2>Capture the HTTP fields</h2>
+<p>HTTP data collectors copy request parameters onto the transaction. Field Desk sends the buyer and the sku on the query string.</p>
+<ol class="steps">
+  <li>Open Configuration, Instrumentation, Data Collectors for the Field Desk application.</li>
+  <li>Add an HTTP parameter data collector named <code>Buyer</code> for parameter <code>buyer</code>. Apply it to Price a product, Place purchase order, and Monday wholesale report.</li>
+  <li>Add a second one named <code>SKU</code> for parameter <code>sku</code>, on the same transactions.</li>
+  <li>Send more traffic. Open a new snapshot and confirm Buyer and SKU appear. Then confirm the same fields appear on the analytics transaction record. Snapshots and analytics are configured together and stored separately. Check both.</li>
+</ol>
+
+<h2>Capture the price the method returns</h2>
+<p>The interesting number is not only the sku. It is the trade price <code>PricingEngine.quote</code> returns. Add a method invocation data collector:</p>
+<table>
+  <thead><tr><th>Field</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Class</td><td><code>com.marlowe.fielddesk.PricingEngine</code></td></tr>
+    <tr><td>Method</td><td><code>quote</code></td></tr>
+    <tr><td>Apply to</td><td>Price a product and Place purchase order</td></tr>
+    <tr><td>Capture</td><td>Argument <code>buyerTier</code>, argument <code>sku</code>, and the return value. The return type is <code>Quote</code>. If the UI asks you to drill into the object, capture <code>unitPrice</code> and <code>extendedPrice</code>.</td></tr>
+  </tbody>
+</table>
+<p>Use a live preview or a discovery session if the UI offers it, so you bind the real method instead of a guessed signature. The signature in source is <code>quote(String buyerTier, String sku, int quantity, BigDecimal listPrice)</code>. Place one more order and confirm the extended price is on the snapshot and in analytics.</p>
+
+<h2>Build one dashboard</h2>
+<p>Open Dashboards and Reports and create <code>Field Desk — buyer impact</code>. Keep it to one screen. Suggested widgets, all from the data you just turned on:</p>
+<ul>
+  <li>A metric value for calls to Monday wholesale report over the last hour, and a second value for its average response time.</li>
+  <li>A metric value for errors on Place purchase order.</li>
+  <li>A pie or bar of analytics transaction count split by the Buyer data collector.</li>
+  <li>A numeric value for the sum of <code>extendedPrice</code> on Place purchase order, if the method collector is publishing it. If the return value did not land in analytics, show count of checkouts by buyer instead, and say the price field is the next collector to finish.</li>
+  <li>A browser-session funnel or page list for Field Desk Web: catalog, product, checkout, report.</li>
+</ul>
+<p>Title the dashboard with the decision it supports. “Field Desk — buyer impact” is enough. Avoid a wall of unlabeled charts.</p>
+
+<div class="callout ok">
+  <strong>What you say out loud.</strong>
+  “North Trade is the buyer on the slow report. The failed checkout is one sku, and we can see the order value on the transactions that succeed. The same screen is what the CIO can look at on Monday.”
+</div>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="biz-http"><label for="biz-http">Snapshots show Buyer and SKU.</label></li>
+  <li><input type="checkbox" id="biz-method"><label for="biz-method">A checkout snapshot shows the quote from <code>PricingEngine.quote</code>.</label></li>
+  <li><input type="checkbox" id="biz-dash"><label for="biz-dash">The buyer-impact dashboard fits on one screen and uses those fields.</label></li>
+</ul>
+
+        <div class="pager">
+          <a href="database.html"><small>Previous</small>Database</a>
+<a href="playback.html"><small>Next</small>Playback</a>
+        </div>
+      </article>
+      <footer class="page">
+        Field Desk is an independent lab application for this playbook. Product behavior follows the Splunk AppDynamics On-Premises Virtual Appliance 26.7 Standard deployment. Confirm commands against the guide for the image you downloaded. Splunk and AppDynamics are product names of their owners.
+      </footer>
+    </main>
+  </div>
+  <script src="js/playbook.js"></script>
+</body>
+</html>

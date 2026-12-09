@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Virtual Appliance · Field Desk PoV Playbook</title>
+  <link rel="stylesheet" href="css/playbook.css">
+</head>
+<body>
+  <a class="skip" href="#chapter">Skip to chapter</a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Chapters</button>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters">
+      <a class="brand" href="index.html">
+        <small>Splunk AppDynamics</small>
+        <strong>Field Desk PoV</strong>
+      </a>
+      <div class="nav-label">Playbook</div>
+      <a class="nav" href="index.html">Start</a>
+<a class="nav" href="license.html">License</a>
+<a class="nav" href="appliance.html" aria-current="page">Virtual Appliance</a>
+<a class="nav" href="field-desk.html">Field Desk</a>
+<a class="nav" href="java.html">Java agent</a>
+<a class="nav" href="server.html">Server visibility</a>
+<a class="nav" href="browser.html">Browser RUM</a>
+<a class="nav" href="database.html">Database</a>
+<a class="nav" href="business.html">Business impact</a>
+<a class="nav" href="playback.html">Playback</a>
+    </nav>
+    <main class="content" id="chapter">
+      <article>
+        <p class="kicker">Week 1</p>
+        <h1>Install the Virtual Appliance on the Demo profile</h1>
+        <p class="lede">Deploy one Virtual Appliance virtual machine, let it finish its own boot, then install the AppDynamics services with the Demo profile. At the end of this chapter you can log into the Controller that Field Desk will report to.</p>
+
+<p>This is a Standard deployment: the appliance installs the Controller, its database, the Events Service, End User Monitoring, and Synthetic services. Hybrid mode is a different design. It keeps a classic Controller and only adds anomaly detection and Secure Application. Do not mix the two sets of settings in <code>globals.yaml.gotmpl</code>.</p>
+
+<h2>Size the node</h2>
+<p>Use the sizing table for the image you downloaded. For the 26.7 Standard Demo profile the published minimums are:</p>
+<table>
+  <thead><tr><th>Tier</th><th>Each virtual machine</th><th>Nodes</th><th>Use it when</th></tr></thead>
+  <tbody>
+    <tr><td>Demo Tier-1</td><td>16 vCPU, 64 GB RAM, 200 GB OS disk, 300 GB data disk</td><td>1</td><td>This playbook. Controller, Events Service, EUM, Synthetic.</td></tr>
+    <tr><td>Demo Tier-2</td><td>32 vCPU, 128 GB RAM, 200 GB OS disk, 300 GB data disk</td><td>1</td><td>You also want anomaly detection and Secure Application on the same Demo node.</td></tr>
+    <tr><td>Small</td><td>16 vCPU, 64 GB RAM, 200 GB OS disk, 500 GB SSD</td><td>3</td><td>A proof of value that must survive a node loss. Not this playbook’s default.</td></tr>
+  </tbody>
+</table>
+<p>Demo Tier-1 ingests about 10,000 metrics per minute and about 1,000 browser beacons per minute. Field Desk stays far under that. Older 26.1 images quoted 32 GB for Demo. Trust the table that shipped with your image when the two disagree.</p>
+
+<h2>Prepare the hypervisor</h2>
+<ul>
+  <li>VMware vSphere or ESXi 8.0.1 or newer, or a KVM host with <code>/dev/kvm</code>, NTP, and a bridge, or an Azure or AWS account for the VHD or AMI.</li>
+  <li>A DNS name, a gateway, and an IP for the node. Write them down before the deploy wizard.</li>
+  <li>The appliance pod network uses <code>10.1.0.0/16</code>. Choose a host IP outside that range, or plan to change the pod CIDR after deploy.</li>
+  <li>The same clock on every node. On a single Demo node, the host and the guest still need NTP. A skew makes <code>appdctl show boot</code> fail later.</li>
+</ul>
+
+<h2>Deploy the image</h2>
+<ol class="steps">
+  <li>Download the Virtual Appliance image from the Virtual Appliance tab of the Splunk AppDynamics downloads portal. OVA for VMware, VHD for Azure, AMI for AWS, QCOW2 for KVM or ROSA. Confirm the file is readable and, where the portal asks, executable.</li>
+  <li>In vSphere, deploy the OVF template from the local file or from a URL. Accept the license agreement. In the configuration step, select the Demo size that matches the CPU and memory above.</li>
+  <li>Place the virtual disk on storage that can hold the OS disk plus the data disk. Attach the VM network.</li>
+  <li>Set the hostname, host IP and subnet, gateway, DNS server, and domain name. The domain you type here is the name agents and browsers will use. Example: <code>va.lab.example.com</code>.</li>
+  <li>Finish the wizard and power the VM on. The first boot installs Linux and MicroK8s. Give it several minutes.</li>
+</ol>
+
+<h2>Sign in and confirm boot</h2>
+<ol class="steps">
+  <li>SSH to the node as <code>appduser</code>. The image forces a password change on first login. Set a lab password, then sign in again. Do not reuse that password anywhere else.</li>
+  <li>Wait until boot has finished, then run:</li>
+</ol>
+<pre>appdctl show boot</pre>
+<p>Every row should read <code>Succeeded</code>: time sync, firewall, hostname, MicroK8s, SSH, storage, and certificates. If the command says bootstrapping is still in progress, wait and run it again. If a row stays failed after a reboot, redeploy the VM rather than patching around it.</p>
+<pre>microk8s status</pre>
+<p>MicroK8s should be running. If the shell says the user cannot access MicroK8s, log out and back in as <code>appduser</code> so the group membership applies.</p>
+<div class="callout">
+  <strong>Do not run cluster init.</strong>
+  <code>appdctl cluster init</code> joins peer nodes. A Demo install is one node. Running the three-node command here leaves you with a cluster that does not match the profile.
+</div>
+
+<h2>Set DNS and the account name</h2>
+<p>On the node:</p>
+<pre>cd /var/appd/config
+vi globals.yaml.gotmpl</pre>
+<p>Set <code>dnsDomain</code> to the name you assigned, such as <code>va.lab.example.com</code>. Set <code>dnsNames</code> so the ingress names resolve. Include <code>localhost</code> so <code>appdcli</code> can reach the cluster. In a lab with no internal DNS, <code>&lt;node-ip&gt;.nip.io</code> plus the <code>dnsDomain</code> is enough, provided the network allows that name. If you use a real DNS name, remove the nip.io range template and create the records your DNS check asks for.</p>
+<p>Leave <code>appdController.tenantAccountName</code> as <code>customer1</code> unless you have a reason to change it. Agents must use the same account name.</p>
+<p>Open <code>secrets.yaml</code> in the same directory and replace the sample passwords before the first start. The file is encrypted once services install, and changing it later is a second procedure. Keep the new passwords with the license key.</p>
+
+<h2>Install the services</h2>
+<ol class="steps">
+  <li>Copy <code>license.lic</code> into <code>/var/appd/config/</code>.</li>
+  <li>Start the Demo profile. The profile name must match the virtual machine you deployed:</li>
+</ol>
+<pre>appdcli start appd demo</pre>
+<p>The command installs ingress, MySQL, the Controller, the Events Service, EUM, Synthetic, and the supporting charts. It can return while pods are still starting. Watch them:</p>
+<pre>watch appdcli ping
+kubectl get pods --all-namespaces</pre>
+<p>Stop the watch when Controller, Events, EUM Collector, EUM Aggregator, EUM Screenshot, and the Synthetic endpoints report Success. The Controller pod is usually the last one to become ready. Ten to twenty minutes is normal on a correctly sized node.</p>
+<p>Anomaly detection stays out of Tier-1. Install it only on a Tier-2 node, or on a later Small cluster, with the matching profile:</p>
+<pre>appdcli start aiops demo</pre>
+
+<h2>Open the Controller</h2>
+<p>Browse to <code>https://&lt;dnsDomain&gt;/</code>. The ingress fronts the Controller. If that host does not answer, use the URL your install notes or <code>appdcli ping</code> imply, and check that DNS resolves the name to this node. Sign in with the admin username and the password you wrote into <code>secrets.yaml</code>.</p>
+<p>Open the License page. The file you copied should appear within a few minutes. If the page stays empty, run the <code>appdcli license</code> commands from the license chapter and refresh.</p>
+
+<h2>If you need three nodes instead</h2>
+<p>Deploy three virtual machines at the Small size, with the same profile selected on each. On every node, <code>appdctl show boot</code> must be all Succeeded, and the clocks must match. On the node you choose as primary:</p>
+<pre>cd /home/appduser
+appdctl cluster init &lt;node-2-ip&gt; &lt;node-3-ip&gt;
+appdctl show cluster
+microk8s status</pre>
+<p>Each member should show running. Then edit <code>globals.yaml.gotmpl</code> once, on the primary, copy the license there, and run <code>appdcli start appd small</code>. Keep at least two of the three nodes up. Losing two can lose cluster data. The rest of this playbook is identical: agents talk to the ingress name, not to a single pod.</p>
+
+<h2>Done when</h2>
+<ul class="check">
+  <li><input type="checkbox" id="va-boot"><label for="va-boot"><code>appdctl show boot</code> is all Succeeded and MicroK8s is running.</label></li>
+  <li><input type="checkbox" id="va-ping"><label for="va-ping"><code>appdcli ping</code> shows Controller, Events, and EUM Success.</label></li>
+  <li><input type="checkbox" id="va-login"><label for="va-login">You can sign in to the Controller and see the license.</label></li>
+</ul>
+
+        <div class="pager">
+          <a href="license.html"><small>Previous</small>License</a>
+<a href="field-desk.html"><small>Next</small>Field Desk</a>
+        </div>
+      </article>
+      <footer class="page">
+        Field Desk is an independent lab application for this playbook. Product behavior follows the Splunk AppDynamics On-Premises Virtual Appliance 26.7 Standard deployment. Confirm commands against the guide for the image you downloaded. Splunk and AppDynamics are product names of their owners.
+      </footer>
+    </main>
+  </div>
+  <script src="js/playbook.js"></script>
+</body>
+</html>

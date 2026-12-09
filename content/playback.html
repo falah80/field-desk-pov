@@ -1,0 +1,49 @@
+<p class="lede">You have a running Controller, a monitored Tomcat node, a host, a browser session, a MySQL collector, and a dashboard. The proof of value is the meeting where those pieces answer the head of IT and the CIO. Budget 45 minutes. Bring the evidence pack below, with your numbers filled in.</p>
+
+<h2>The room</h2>
+<p>The head of IT has watched the install and will help you. The CIO has not seen the product and decides whether the project continues. Lead with the buyer, then show the path, then stop. A tour of every menu is how these meetings run long and end without a decision.</p>
+
+<h2>Three questions, in this order</h2>
+<table>
+  <thead><tr><th>Minute</th><th>Question they actually have</th><th>Screen</th><th>Sentence you leave behind</th></tr></thead>
+  <tbody>
+    <tr><td>0–10</td><td>Why do we hear about slowness from buyers instead of from us?</td><td>Browser session, then the Monday wholesale report snapshot</td><td>The report page and the JVM transaction are the same request. We can see it before the ticket.</td></tr>
+    <tr><td>10–25</td><td>Where do we look first?</td><td>Call graph, server dashboard, database query</td><td>The wait is in <code>waitForWarehouseSnapshot</code>. The host is not saturated. The SQL is visible and is not the delay.</td></tr>
+    <tr><td>25–35</td><td>Does this touch revenue, or only servers?</td><td>Error snapshot for <code>MISSING-SKU</code>, then the buyer-impact dashboard</td><td>Failed checkouts are one sku. Successful orders carry buyer and price. That is the Monday screen.</td></tr>
+    <tr><td>35–45</td><td>What happens after the lab?</td><td>Stay on the dashboard</td><td>Name the production profile, who owns the Controller, and the first real application you would onboard.</td></tr>
+  </tbody>
+</table>
+
+<h2>Fill these in from your lab</h2>
+<ul>
+  <li>Report snapshot time, and how much of it sits in <code>waitForWarehouseSnapshot</code>.</li>
+  <li>Host CPU and memory while that snapshot was taken.</li>
+  <li>Database time for the report query, so you can show it is smaller than the Java wait.</li>
+  <li>The buyer name on the slow report and on a successful checkout.</li>
+  <li>The extended price from <code>PricingEngine.quote</code> for the tent order.</li>
+  <li>The exception class and sku for the failed checkout.</li>
+</ul>
+<p>Replace every planted detail if your run differed. The story structure stays. The numbers must be the ones on your Controller.</p>
+
+<h2>Evidence pack</h2>
+<p>Export or capture these before the meeting. Redact the access key if it appears in a header or a config screenshot.</p>
+<ul class="check">
+  <li><input type="checkbox" id="ev-lic"><label for="ev-lic">License page, including browser units.</label></li>
+  <li><input type="checkbox" id="ev-app"><label for="ev-app">Field Desk catalog open in a browser.</label></li>
+  <li><input type="checkbox" id="ev-flow"><label for="ev-flow">Application flow map with the MySQL exit.</label></li>
+  <li><input type="checkbox" id="ev-bt"><label for="ev-bt">Business transaction list with the four named transactions.</label></li>
+  <li><input type="checkbox" id="ev-slow"><label for="ev-slow">Slow snapshot call graph for the Monday report.</label></li>
+  <li><input type="checkbox" id="ev-err"><label for="ev-err">Error snapshot for <code>UnknownSkuException</code>.</label></li>
+  <li><input type="checkbox" id="ev-srv"><label for="ev-srv">Servers page for the Field Desk host.</label></li>
+  <li><input type="checkbox" id="ev-brum"><label for="ev-brum">Browser overview and one session.</label></li>
+  <li><input type="checkbox" id="ev-db"><label for="ev-db">Database dashboard and the report query.</label></li>
+  <li><input type="checkbox" id="ev-dc"><label for="ev-dc">A snapshot showing Buyer, SKU, and the quote.</label></li>
+  <li><input type="checkbox" id="ev-dash"><label for="ev-dash">The buyer-impact dashboard.</label></li>
+</ul>
+
+<h2>If they ask what production looks like</h2>
+<p>Demo got you a Controller on one node. It does not become the production cluster. A production Virtual Appliance for this kind of application starts at the Small profile: three nodes, each 16 vCPU and 64 GB, with the ingress name on a load balancer. The agent settings you wrote down do not change. The host behind the name does.</p>
+<p>Classic Enterprise Console installs remain the right conversation only when the customer cannot run Kubernetes at all. Hybrid mode is the right conversation when they already operate a classic Controller and want anomaly detection beside it. You have now installed the other path, and you can tell those three apart.</p>
+
+<h2>Close</h2>
+<p>Stop the load script. Leave the appliance and Field Desk running if you will present from them. If you tear the lab down, keep the evidence pack and the <code>globals.yaml.gotmpl</code> values you changed. The next proof of value starts from those notes, not from a new download.</p>
